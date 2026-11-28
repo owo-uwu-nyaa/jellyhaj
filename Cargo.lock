@@ -134,9 +134,9 @@ checksum = "ed00e6d5ac3ff26dc77b7733e37e364e5178a0e529487a74b4a4e013f18ce3e3"
 
 [[package]]
 name = "async-trait"
-version = "0.1.93"
+version = "0.1.94"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "046cda1db4d6365b579225d3b5729fb93922158e0af04df730b41eb9fffa7417"
+checksum = "194a8d183835329f39147f88da0e3c5ef20ede9034be0354e340b6fdd8ec539a"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -4584,6 +4584,8 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "sqlx-core",
+ "sqlx-mysql",
+ "sqlx-postgres",
  "sqlx-sqlite",
  "syn 2.0.119",
  "thiserror 2.0.24",

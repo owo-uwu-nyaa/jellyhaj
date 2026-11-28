@@ -1,12 +1,35 @@
 use proc_macro2::TokenStream;
 use quote::quote_spanned;
-use syn::{Error, Field, Ident, ItemStruct, LitStr, Result, parse2, spanned::Spanned};
+use syn::{
+    Error, Field, Fields::Named, Ident, ItemStruct, LitStr, Result, parse::Parse, parse_quote,
+    parse2, spanned::Spanned,
+};
+
+struct NamedField {
+    field: Field,
+}
+
+impl Parse for NamedField {
+    fn parse(input: syn::parse::ParseStream) -> Result<Self> {
+        Ok(Self {
+            field: Field::parse_named(input)?,
+        })
+    }
+}
 
 pub fn keybind_config(args: &TokenStream, input: TokenStream) -> Result<TokenStream> {
-    let input: ItemStruct = parse2(input)?;
+    let mut input: ItemStruct = parse2(input)?;
     if args.is_empty() {
         let id = &input.ident;
-        let fields = input.fields.iter().map(|field|{
+        let default_ident = Ident::new("default", input.span());
+        let Named(input_fields) = &mut input.fields else {
+            return Err(Error::new(
+                input.span(),
+                "keybinds struct must have named fields",
+            ));
+        };
+        let input_fields = &mut input_fields.named;
+        let fields: Vec<_> = input_fields.iter().map(|field|{
             if let Some(ref ident)=field.ident{
                 let context = "in map ".to_string()+&ident.to_string();
                 let context = LitStr::new(&context, ident.span());
@@ -16,9 +39,8 @@ pub fn keybind_config(args: &TokenStream, input: TokenStream) -> Result<TokenStr
             }else{
                 quote_spanned! {field.span()=> ::std::compile_error!("from config requires a non tuple struct")}
             }
-        });
-        let default_ident = Ident::new("default", input.span());
-        let fields_try = input.fields.iter().map(|field|{
+        }).collect();
+        let fields_try:Vec<_> = input_fields.iter().map(|field|{
             if let Some(ref ident)=field.ident{
                 let context = "in map ".to_string()+&ident.to_string();
                 let context = LitStr::new(&context, ident.span());
@@ -34,16 +56,25 @@ pub fn keybind_config(args: &TokenStream, input: TokenStream) -> Result<TokenStr
             }else{
                 quote_spanned! {field.span()=> ::std::compile_error!("from config requires a non tuple struct")}
             }
-        });
-        let uniqueness = input.fields.iter().map(assert_uniqueness);
+        }).collect();
+        let uniqueness: Vec<_> = input_fields.iter().map(assert_uniqueness).collect();
+        let help_prefixes: NamedField =
+            parse_quote!(help_prefixes: ::std::vec::Vec<::std::string::String>);
+        input_fields.push(help_prefixes.field);
         Ok(quote_spanned! {input.span()=>
                            #input
                            impl #id {
-                               pub fn from_config(config: &::keybinds::parse_config::Config, strict: bool) -> ::keybinds::__eyre::Result<Self> {
-                                   ::std::result::Result::Ok(Self{ #(#fields),* })
+                               pub fn from_config(config: ::keybinds::parse_config::Config, strict: bool) -> ::keybinds::__eyre::Result<Self> {
+                                   ::std::result::Result::Ok(Self{
+                                       #(#fields),*
+                                       ,help_prefixes: config.help_prefixes
+                                   })
                                }
-                               pub fn from_config_with_default(config: &::keybinds::parse_config::Config, strict: bool, #default_ident: Self) -> ::keybinds::__eyre::Result<Self>{
-                                   ::std::result::Result::Ok(Self{ #(#fields_try),* })
+                               pub fn from_config_with_default(config: ::keybinds::parse_config::Config, strict: bool, #default_ident: Self) -> ::keybinds::__eyre::Result<Self>{
+                                   ::std::result::Result::Ok(Self{
+                                       #(#fields_try),*
+                                       ,help_prefixes: config.help_prefixes
+                                   })
                                }
                                #[allow(dead_code)]
                                pub fn assert_uniqueness(){

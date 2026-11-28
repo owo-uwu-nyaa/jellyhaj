@@ -80,7 +80,7 @@
                   pkgs.sqlx-cli
                   pkgs.pkg-config
                   pkgs.sqlite-interactive
-                  pkgs.tokio-console
+                  #pkgs.tokio-console
                   pkgs.rust-bindgen
                 ];
                 buildInputs = [
