@@ -5,8 +5,11 @@ pub mod mapper;
 pub mod outer;
 
 use std::{
+    cell::RefCell,
     fmt::Debug,
     ops::{BitOrAssign, Deref},
+    rc::Rc,
+    sync::Arc,
 };
 
 pub use color_eyre::Result;
