@@ -68,7 +68,7 @@ impl FormResultMapper<ModifyMetadata> for Mapper {
                     let Ok(time) = DateTime::from_str(&state.data.date_added.text) else {
                         return Ok(None);
                     };
-                    let Ok(time) = time.to_zoned(LOCAL_ZONE.clone()) else {
+                    let Ok(time) = time.to_zoned_datetime(LOCAL_ZONE.clone()) else {
                         return Ok(None);
                     };
                     Some(time.timestamp())
@@ -276,7 +276,9 @@ impl ModifyMetadata {
             sort_title: TextField::new(item.sort_name.clone().unwrap_or_default()),
             date_added: TextField::with_checker(
                 item.date_created.as_ref().map_or_default(|d| {
-                    d.to_zoned(LOCAL_ZONE.clone()).strftime("%F %T").to_string()
+                    d.to_zoned_datetime(LOCAL_ZONE.clone())
+                        .strftime("%F %T")
+                        .to_string()
                 }),
                 |v| DateTime::from_str(v).is_ok(),
             ),
