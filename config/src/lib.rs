@@ -1,15 +1,21 @@
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    path::PathBuf,
+    rc::Rc,
+    sync::{Arc, Mutex},
+};
 
 use color_eyre::eyre::{Context, OptionExt, Result};
 use serde::Deserialize;
+use sqlx::SqliteConnection;
 use tracing::{info, instrument};
 
-pub use cache::cache;
+use cache::cache;
 pub use keybinds::check_keybinds_file;
 
-use crate::{effects::EffectStore, keybind_defs::Keybinds};
+use crate::{cache::DB, effects::EffectStore, keybind_defs::Keybinds};
 
 mod cache;
+mod config;
 pub mod effects;
 pub mod keybind_defs;
 mod keybinds;
@@ -18,7 +24,6 @@ mod keybinds;
 pub struct Config {
     pub hwdec: String,
     pub keybinds: Keybinds,
-    pub login_file: PathBuf,
     pub mpv_log_level: String,
     pub mpv_profiles: Vec<String>,
     pub help_prefixes: Vec<String>,
@@ -31,6 +36,22 @@ pub struct Config {
     pub dev_store_jellyfin_events: bool,
     pub editor: Arc<[String]>,
     pub force_image_fallback: bool,
+}
+
+#[derive(Debug, Deserialize, Default)]
+struct ConfigFile {
+    #[serde(default)]
+    db_file: PathBuf,
+    #[serde(default)]
+    keybinds_file: PathBuf,
+    #[serde(default)]
+    effects_file: PathBuf,
+}
+
+impl ConfigFile {
+    pub fn db(&self) -> impl Future<Output = Result<DB>> {
+        cache(&self.db_file)
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -55,9 +76,49 @@ struct ParseConfig {
     pub force_image_fallback: bool,
 }
 
+pub fn init_config(config_file: Option<PathBuf>) -> Result<ConfigFile> {
+    let (config_dir, config_file) = if let Some(config_file) = config_file {
+        (
+            config_file
+                .parent()
+                .ok_or_eyre("config file has no parent directory")?
+                .to_path_buf(),
+            config_file,
+        )
+    } else {
+        let mut config_dir = dirs::config_dir().ok_or_eyre("Couldn't determine user config dir")?;
+        config_dir.push("jellyhaj");
+        let config_file = config_dir.join("config.toml");
+        (config_dir, config_file)
+    };
+
+    let mut config: ConfigFile = if config_file.exists() {
+        info!("loading config from {}.", config_file.display());
+        toml::from_str(&std::fs::read_to_string(config_file).context("reading config file")?)?
+    } else {
+        Default::default()
+    };
+    if config.keybinds_file.is_empty() {
+        config.keybinds_file = config_dir.join("keybinds.toml");
+    } else if !config.keybinds_file.is_absolute() {
+        config.keybinds_file = config_dir.join(config.keybinds_file);
+    }
+    if config.effects_file.is_empty() {
+        config.effects_file = config_dir.join("effects.toml");
+    } else if !config.effects_file.is_absolute() {
+        config.effects_file = config_dir.join(config.effects_file);
+    }
+    if config.db_file.is_empty() {
+        let mut db_file = dirs::cache_dir().ok_or_eyre("unable to detect cache dir")?;
+        db_file.push("jellyhaj.sqlite");
+        config.db_file = db_file;
+    }
+    Ok(config)
+}
+
 #[instrument]
 #[allow(clippy::equatable_if_let)]
-pub fn init_config(config_file: Option<PathBuf>, use_builtin: bool) -> Result<Config> {
+pub fn old_init_config(config_file: Option<PathBuf>) -> Result<Config> {
     let (config_dir, config_file) = if let Some(config_file) = config_file {
         (
             config_file
@@ -73,15 +134,12 @@ pub fn init_config(config_file: Option<PathBuf>, use_builtin: bool) -> Result<Co
         config_file.push("config.toml");
         (config_dir, config_file)
     };
-    if use_builtin {
-        info!("loading built in config.");
-    } else {
-        info!("loading config from {}.", config_file.display());
-    }
 
-    let config: ParseConfig = if !use_builtin && config_file.exists() {
+    let config: ConfigFile = if config_file.exists() {
+        info!("loading config from {}.", config_file.display());
         toml::from_str(&std::fs::read_to_string(config_file).context("reading config file")?)
     } else {
+        info!("loading default config file.");
         toml::from_str(include_str!("../config.toml"))
     }
     .context("parsing config")?;
