@@ -66,9 +66,12 @@ impl ConnectionConfig {
             cert_store.add(cert)?;
         }
         let cert_store = Arc::new(cert_store);
-        let http1_config = ClientConfig::builder()
-            .with_root_certificates(cert_store)
-            .with_no_client_auth();
+        let http1_config = ClientConfig::builder_with_provider(
+            tokio_rustls::rustls::crypto::aws_lc_rs::default_provider().into(),
+        )
+        .with_safe_default_protocol_versions()?
+        .with_root_certificates(cert_store)
+        .with_no_client_auth();
         let mut general_config = http1_config.clone();
         general_config.alpn_protocols.push(b"h2".to_vec());
         general_config.alpn_protocols.push(b"http/1.1".to_vec());
