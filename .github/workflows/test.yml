@@ -17,7 +17,7 @@ jobs:
       if: ${{ startsWith(matrix.os, 'ubuntu-') }}
       run: |
         sudo apt-get update
-        sudo apt-get install libmpv-dev libchafa-dev
+        sudo apt-get install libmpv-dev libchafa-dev pkgconf
     - name: Install dependencies (macOS)
       if: ${{ matrix.os == 'macos-latest' }}
       run: |
@@ -31,8 +31,3 @@ jobs:
         cache-workspace-crates: true
         key: ${{ matrix.os }}
     - run: cargo +stable test --workspace -- --test-threads 1
-      if: ${{ matrix.os == 'macos-latest' }}
-      env:
-        PKG_CONFIG_PATH: /opt/homebrew/lib/pkgconfig
-    - run: cargo +stable test --workspace -- --test-threads 1
-      if: ${{ startsWith(matrix.os, 'ubuntu-') }}
