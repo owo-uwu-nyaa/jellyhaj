@@ -16,7 +16,7 @@ use keybinds::KeybindEvents;
 use player_core::OwnedPlayerHandle;
 use player_jellyfin::player_jellyfin;
 use ratatui::DefaultTerminal;
-use ratatui_image::picker::Picker;
+use ratatui_image::picker::{Picker, cap_parser::QueryStdioOptions};
 use spawn::Spawner;
 use tracing::{debug, error_span, info, instrument};
 
@@ -59,8 +59,14 @@ pub async fn run_app(
     let image_picker = if config.force_image_fallback {
         Picker::halfblocks()
     } else {
-        Picker::from_query_stdio().context("getting information for image display")?
+        Picker::from_query_stdio_with_options(QueryStdioOptions {
+            terminal_background_color_osc: true,
+            kitty_shared_memory_object: QueryStdioOptions::probe_kitty_smo(),
+            ..Default::default()
+        })
+        .context("getting information for image display")?
     };
+    debug!("terminal capabilities: {:?}", image_picker.capabilities());
     let mut events = KeybindEvents::new()?;
 
     let config = Arc::new(config);
