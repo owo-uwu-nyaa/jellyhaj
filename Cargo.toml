@@ -34,7 +34,7 @@ jellyhaj-stats-view = {path = "views/stats", version = "0.1.0"}
 jellyhaj-widgets-core = {path = "widgets/core", version = "0.1.0"}
 keybinds = {path = "keybinds"}
 libc = {optional = true, version = "0.2.186"}
-mimalloc = {features = ["secure"], optional = true, version = "0.1.50"}
+mimalloc = {features = ["secure"], optional = true, version = "3.7.3"}
 parking_lot = {workspace = true}
 pin-project-lite = {workspace = true}
 player-core = {path = "player-core"}
@@ -80,7 +80,7 @@ version = "0.2.2"
 rust-version.workspace = true
 
 [workspace.package]
-rust-version = "1.98.1"
+rust-version = "1.100.1"
 version = "0.1.0"
 edition = "2024"
 
@@ -216,6 +216,7 @@ jiff = {version = "1.0.3", features = ["serde"]}
 pretty_assertions = "1.4.1"
 prettydiff = "0.9.0"
 prettyplease = "0.3.0"
+toml_edit = {version = "0.25.22", features = ["serde"]}
 
 [workspace.lints.clippy]
 collection_is_never_read = "allow"

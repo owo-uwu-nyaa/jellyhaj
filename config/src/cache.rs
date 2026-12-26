@@ -80,3 +80,20 @@ pub async fn clean_images(db: Rc<Mutex<SqliteConnection>>) -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use sqlx::{ConnectOptions, sqlite::SqliteConnectOptions};
+
+    #[tokio::test]
+    async fn apply_migrations_empty() {
+        let mut db = SqliteConnectOptions::new()
+            .pragma("foreign_keys", "ON")
+            .connect()
+            .await
+            .expect("in memory should always work");
+        migrate(&mut db)
+            .await
+            .expect("applying migrations on clean db must work");
+    }
+}

@@ -10,6 +10,7 @@ pub use keybinds::check_keybinds_file;
 use crate::{effects::EffectStore, keybind_defs::Keybinds};
 
 mod cache;
+pub mod config;
 pub mod effects;
 pub mod keybind_defs;
 mod keybinds;
